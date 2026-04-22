@@ -9,7 +9,7 @@ model = SentenceTransformer('all-MiniLM-L6-v2')
 client = chromadb.Client(
     Settings(
         persist_directory="./chroma_db",
-        is_persistent=True   # 🔥 REQUIRED
+        is_persistent=True
     )
 )
 
@@ -37,15 +37,33 @@ def search(query):
         n_results=5
     )
 
-    return results["documents"][0]
+    docs = results["documents"][0]
+    metas = results["metadatas"][0] if "metadatas" in results else [{}]*len(docs)
+
+    return list(zip(docs, metas))  # list of strings
 
 
 # ---------------- HYBRID SEARCH ----------------
 def hybrid_search(query):
     from app.services.retriever import bm25_search
 
-    semantic_results = search(query)
-    keyword_results = bm25_search(query)
+    semantic_results = search(query)  # [(text, meta)]
 
-    combined = list(set(semantic_results + keyword_results))
-    return combined
+    bm25_results = bm25_search(query)  # [{"text":..., "meta":...}]
+
+    # convert both to same format
+    semantic = [{"text": t, "meta": m} for t, m in semantic_results]
+    keyword = bm25_results
+
+    # merge
+    combined = semantic + keyword
+
+    # remove duplicates by text
+    seen = set()
+    unique = []
+    for item in combined:
+        if item["text"] not in seen:
+            seen.add(item["text"])
+            unique.append(item)
+
+    return unique

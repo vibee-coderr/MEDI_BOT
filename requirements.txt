@@ -8,3 +8,5 @@ python-dotenv
 ollama
 rank-bm25
 numpy
+streamlit
+requests
